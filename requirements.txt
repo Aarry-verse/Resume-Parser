@@ -1,0 +1,10 @@
+streamlit
+pandas
+openpyxl
+pypdf
+python-docx
+python-dotenv
+groq
+pydantic
+plotly
+
