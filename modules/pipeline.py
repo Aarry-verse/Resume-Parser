@@ -14,7 +14,12 @@ from modules.scoring import calculate_score
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx"}
 MAX_FILE_BYTES = 10 * 1024 * 1024
-STORAGE_DIR = database.BASE_DIR / "resume_storage"
+STORAGE_DIR = Path(
+    os.getenv(
+        "RESUME_STORAGE_DIR",
+        str(database.BASE_DIR / "resume_storage")
+    )
+).expanduser().resolve()
 
 
 @dataclass
@@ -29,17 +34,25 @@ class FileOutcome:
 
 
 def _store_file(data, extension, storage_dir):
-
-    storage_dir = Path(storage_dir or STORAGE_DIR)
+    storage_dir = Path(storage_dir or STORAGE_DIR).expanduser().resolve()
     storage_dir.mkdir(parents=True, exist_ok=True)
 
     path = storage_dir / f"{uuid.uuid4().hex}{extension}"
-    path.write_bytes(data)
 
-    if not path.is_file():
-        raise FileNotFoundError("Resume file was not saved.")
+    try:
+        path.write_bytes(data)
 
-    return path
+        if not path.is_file() or path.stat().st_size != len(data):
+            raise OSError("Resume file was not saved completely.")
+
+        return path.resolve()
+
+    except Exception:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def _candidate_from_record(record):
@@ -183,23 +196,30 @@ def process_batch(
     progress_callback=None,
     storage_dir=None
 ):
-
     outcomes = []
     total = len(uploaded_files)
 
-    for index, uploaded_file in enumerate(uploaded_files):
-
+    def report_progress(index, filename):
         if progress_callback:
-            progress_callback(index, total, uploaded_file.name)
+            try:
+                progress_callback(index, total, filename)
+            except Exception:
+                pass
+
+    for index, uploaded_file in enumerate(uploaded_files):
+        filename = getattr(uploaded_file, "name", "unknown")
+        report_progress(index, filename)
 
         outcomes.append(
             process_resume_file(
-                uploaded_file, job, candidate_type,
-                allow_rescreen, storage_dir
+                uploaded_file,
+                job,
+                candidate_type,
+                allow_rescreen,
+                storage_dir
             )
         )
 
-    if progress_callback:
-        progress_callback(total, total, "")
+    report_progress(total, "")
 
     return outcomes

@@ -15,25 +15,31 @@ from datetime import datetime
 from pathlib import Path
 
 
+
 # --------------------------------------------------
 # DATABASE CONFIGURATION
 # --------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATABASE_DIR = BASE_DIR / "database"
-BACKUP_DIR = BASE_DIR / "backups"
 
-DATABASE_PATH = (
-    Path(os.environ["RESUME_DB_PATH"])
-    if os.getenv("RESUME_DB_PATH")
-    else DATABASE_DIR / "recruitment.db"
-)
+# Allow an optional external database path.
+# Otherwise use the application-local data directory.
+DATABASE_DIR = Path(
+    os.getenv("RESUME_DB_DIR", str(BASE_DIR / "data"))
+).expanduser().resolve()
+
+BACKUP_DIR = Path(
+    os.getenv("RESUME_BACKUP_DIR", str(DATABASE_DIR / "backups"))
+).expanduser().resolve()
+
+DATABASE_PATH = Path(
+    os.getenv(
+        "RESUME_DB_PATH",
+        str(DATABASE_DIR / "recruitment.db")
+    )
+).expanduser().resolve()
 
 REVIEW_STATUSES = ["Pending", "Shortlisted", "Rejected"]
-
-
-class DuplicateResumeError(Exception):
-    """A resume with the same file hash is already stored."""
 
 
 # --------------------------------------------------

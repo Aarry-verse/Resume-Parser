@@ -6,7 +6,9 @@ secondaryBackgroundColor = "#ffffff"
 textColor = "#14261c"
 
 [server]
-address = "localhost"
+headless = true
+enableCORS = false
+enableXsrfProtection = true
 
 [browser]
 gatherUsageStats = false

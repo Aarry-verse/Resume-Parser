@@ -812,34 +812,64 @@ if page == "Candidate profiles":
             # Offer the stored original, only from inside resume_storage
             stored = profile.get("resume_path")
 
-            if stored:
-                try:
-                    stored_path = Path(stored).resolve()
-                    inside = STORAGE_DIR.resolve() in stored_path.parents
+            if stored and Path(stored).is_file():
+                with open(stored, "rb") as file:
+                    resume_data = file.read()
 
-                    if inside and stored_path.is_file():
-                        st.download_button(
-                            "Download original resume",
-                            data=stored_path.read_bytes(),
-                            file_name=profile["resume_filename"] or stored_path.name,
-                            key=f"dl_{candidate_id}"
-                        )
-                except OSError:
-                    pass
+                st.download_button(
+                    label="Download Resume",
+                    data=resume_data,
+                    file_name=Path(stored).name,
+                    mime="application/octet-stream"
+                )
+            else:
+                st.warning("Original resume file is unavailable.")
 
-            for field in ("skills", "education", "projects", "certifications"):
+
+if stored:
+    try:
+        storage_root = STORAGE_DIR.resolve()
+        stored_path = Path(stored).resolve()
+
+        # Prevent downloading files outside the resume storage directory.
+        inside_storage = storage_root in stored_path.parents
+
+        if inside_storage and stored_path.is_file():
+            st.download_button(
+                label="Download original resume",
+                data=stored_path.read_bytes(),
+                file_name=profile.get("resume_filename") or stored_path.name,
+                mime=(
+                    "application/pdf"
+                    if stored_path.suffix.lower() == ".pdf"
+                    else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                ),
+                key=f"dl_{candidate_id}"
+            )
+        else:
+            st.warning(
+                "Original resume is unavailable. The file may have been "
+                "removed or its stored path may be invalid."
+            )
+
+    except OSError as error:
+        st.warning(f"Could not read the original resume: {error}")
+else:
+    st.info("No original resume is linked to this candidate.") 
+
+    for field in ("skills", "education", "projects", "certifications"):
                 values = safe_json_loads(profile[field], [])
                 st.markdown(f"**{field.title()}**")
                 st.write(fmt_list(values) if isinstance(values, list) else str(values))
 
-            st.markdown("**Screening history**")
+                st.markdown("**Screening history**")
 
-            if history:
+    if history:
                 show_df(pd.DataFrame(history)[[
                     "job_role", "candidate_type", "score", "status",
                     "review_status", "screened_at"
                 ]])
-            else:
+    else:
                 st.info("No screening history available.")
 
 
@@ -934,32 +964,51 @@ if page == "Settings":
     s1.metric("Candidates stored", stats["total_candidates"])
     s2.metric("Screenings stored", stats["total_screenings"])
 
+    
     st.subheader("Backup")
 
     if st.button("Create database backup"):
         try:
             path = database.backup_database()
-            st.success(f"Backup saved: {path.name}")
-            st.caption(f"Folder: {path.parent}")
+
+            st.session_state["backup_path"] = str(path)
+
+            st.success("Database backup created successfully.")
+
         except Exception as error:
             st.error(f"Backup failed: {error}")
 
-    st.subheader("Delete all records")
 
-    st.caption(
-        "A backup is created first. Stored resume files in "
-        "'resume_storage' are not deleted."
-    )
-
-    confirm = st.text_input("Type DELETE to confirm", key="delete_confirm")
-
-    if st.button("Delete everything", disabled=(confirm != "DELETE")):
-        try:
-            backup = database.delete_all_records(create_backup=True)
-            flash(f"All records deleted. Backup: {Path(backup).name}")
-            st.rerun()
-        except Exception as error:
-            st.error(f"Delete failed: {error}")
+        backup_path = st.session_state.get("backup_path")
+        
+        if backup_path:
+            path = Path(backup_path)
+        
+            if path.is_file():
+                st.download_button(
+                    "Download database backup",
+                    data=path.read_bytes(),
+                    file_name=path.name,
+                    mime="application/octet-stream",
+                    key="download_database_backup"
+                )
+        
+            st.subheader("Delete all records")
+        
+            st.caption(
+                "A backup is created first. Stored resume files in "
+                "'resume_storage' are not deleted."
+            )
+        
+            confirm = st.text_input("Type DELETE to confirm", key="delete_confirm")
+        
+            if st.button("Delete everything", disabled=(confirm != "DELETE")):
+                try:
+                    backup = database.delete_all_records(create_backup=True)
+                    flash(f"All records deleted. Backup: {Path(backup).name}")
+                    st.rerun()
+                except Exception as error:
+                    st.error(f"Delete failed: {error}")
 
 
 st.divider()

@@ -1,11 +1,25 @@
-.env
-.venv/
+# Python
 __pycache__/
-*.pyc
-.pytest_cache/
-database/*.db
+*.py[cod]
+.venv/
+venv/
+
+# Secrets
+.env
+.streamlit/secrets.toml
+
+# SQLite database
+*.db
+*.sqlite
+*.sqlite3
+
+# Resume uploads
+resume_storage/*
+!resume_storage/.gitkeep
+
+# Backups
 backups/
-resume_storage/
-exports/*
-!exports/.gitkeep
-resumes/
+*.bak
+
+# OS
+.DS_Store
