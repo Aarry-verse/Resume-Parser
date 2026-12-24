@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from groq import Groq
 from pydantic import BaseModel, Field, field_validator
 from pypdf import PdfReader
+import streamlit as st
 
 load_dotenv()
 
@@ -41,19 +42,40 @@ class MissingAPIKeyError(ParserError, ValueError):
     """GROQ_API_KEY is not configured."""
 
 
+
+def get_groq_api_key():
+    """Read the API key from Streamlit secrets or local environment."""
+
+    # Streamlit Community Cloud
+    try:
+        api_key = st.secrets.get("GROQ_API_KEY")
+        if api_key:
+            return api_key
+    except Exception:
+        pass
+
+    # Local development (.env)
+    return os.getenv("GROQ_API_KEY")
+
+
 def api_key_configured():
-    return bool(os.getenv("GROQ_API_KEY"))
+    return bool(get_groq_api_key())
 
 
 def get_client():
-    api_key = os.getenv("GROQ_API_KEY")
+    api_key = get_groq_api_key()
 
     if not api_key:
         raise MissingAPIKeyError(
-            "GROQ_API_KEY is missing. Add it to the .env file."
+            "GROQ_API_KEY is missing. Configure it in "
+            "Streamlit Cloud Secrets or your local .env file."
         )
 
-    return Groq(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS)
+    return Groq(
+        api_key=api_key,
+        timeout=REQUEST_TIMEOUT_SECONDS
+    )
+
 
 
 # -----------------------------
