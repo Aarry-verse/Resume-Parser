@@ -826,51 +826,51 @@ if page == "Candidate profiles":
                 st.warning("Original resume file is unavailable.")
 
 
-if stored:
-    try:
-        storage_root = STORAGE_DIR.resolve()
-        stored_path = Path(stored).resolve()
-
-        # Prevent downloading files outside the resume storage directory.
-        inside_storage = storage_root in stored_path.parents
-
-        if inside_storage and stored_path.is_file():
-            st.download_button(
-                label="Download original resume",
-                data=stored_path.read_bytes(),
-                file_name=profile.get("resume_filename") or stored_path.name,
-                mime=(
-                    "application/pdf"
-                    if stored_path.suffix.lower() == ".pdf"
-                    else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                ),
-                key=f"dl_{candidate_id}"
-            )
+        if stored:
+            try:
+                storage_root = STORAGE_DIR.resolve()
+                stored_path = Path(stored).resolve()
+        
+                # Prevent downloading files outside the resume storage directory.
+                inside_storage = storage_root in stored_path.parents
+        
+                if inside_storage and stored_path.is_file():
+                    st.download_button(
+                        label="Download original resume",
+                        data=stored_path.read_bytes(),
+                        file_name=profile.get("resume_filename") or stored_path.name,
+                        mime=(
+                            "application/pdf"
+                            if stored_path.suffix.lower() == ".pdf"
+                            else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        ),
+                        key=f"dl_{candidate_id}"
+                    )
+                else:
+                    st.warning(
+                        "Original resume is unavailable. The file may have been "
+                        "removed or its stored path may be invalid."
+                    )
+        
+            except OSError as error:
+                st.warning(f"Could not read the original resume: {error}")
         else:
-            st.warning(
-                "Original resume is unavailable. The file may have been "
-                "removed or its stored path may be invalid."
-            )
-
-    except OSError as error:
-        st.warning(f"Could not read the original resume: {error}")
-else:
-    st.info("No original resume is linked to this candidate.") 
-
-    for field in ("skills", "education", "projects", "certifications"):
-                values = safe_json_loads(profile[field], [])
-                st.markdown(f"**{field.title()}**")
-                st.write(fmt_list(values) if isinstance(values, list) else str(values))
-
-                st.markdown("**Screening history**")
-
-    if history:
-                show_df(pd.DataFrame(history)[[
-                    "job_role", "candidate_type", "score", "status",
-                    "review_status", "screened_at"
-                ]])
-    else:
-                st.info("No screening history available.")
+            st.info("No original resume is linked to this candidate.") 
+        
+            for field in ("skills", "education", "projects", "certifications"):
+                        values = safe_json_loads(profile[field], [])
+                        st.markdown(f"**{field.title()}**")
+                        st.write(fmt_list(values) if isinstance(values, list) else str(values))
+        
+                        st.markdown("**Screening history**")
+        
+            if history:
+                        show_df(pd.DataFrame(history)[[
+                            "job_role", "candidate_type", "score", "status",
+                            "review_status", "screened_at"
+                        ]])
+            else:
+                        st.info("No screening history available.")
 
 
 # --------------------------------------------------
